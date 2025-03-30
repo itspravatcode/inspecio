@@ -1,0 +1,100 @@
+.floating_button {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 1000;
+  }
+  
+  /* Hide the checkbox */
+  .main_button {
+    display: none;
+  }
+  
+  /* Main button styling */
+  .main_button + label {
+    z-index: 999;
+    cursor: pointer;
+    position: relative;
+    width: 50px;
+    height: 50px;
+    border-radius: 100%;
+    background: #2980b9;
+    display: block;
+  }
+  
+  /* Creating the “hamburger” or “plus” effect */
+  .main_button + label::after,
+  .main_button + label::before {
+    content: "";
+    position: absolute;
+    width: 25px;
+    height: 3px;
+    background: #ffffff;
+    left: 50%;
+    top: 50%;
+    transition: 0.1s ease;
+  }
+  
+  .main_button + label::after {
+    transform: translate(-50%, -6px) rotate(0deg);
+  }
+  
+  .main_button + label::before {
+    transform: translate(-50%, 5px) rotate(0deg);
+  }
+  
+  .main_button:checked + label {
+    background: #2980b9;
+  }
+  
+  .main_button:checked + label::after {
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+  
+  .main_button:checked + label::before {
+    transform: translate(-50%, -50%) rotate(-45deg);
+  }
+  
+  /* Round button base style */
+  .roundButton {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 44px;
+    height: 44px;
+    border-radius: 100%;
+    transition: transform 0.1s ease;
+  }
+  
+  .roundButton .icon {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    color: #fff;
+  }
+  
+  /* Initially, sub-buttons sit atop the main button */
+  .buttonAdd,
+  .buttonSave {
+    transform: translate(0, 0);
+  }
+  
+  /* When the main button is checked, move the sub-buttons */
+  .main_button:checked ~ .buttonAdd {
+    transform: translate(0, -70px);
+  }
+  
+  .main_button:checked ~ .buttonSave {
+    transform: translate(-70px, 0);
+  }
+  
+  /* Colors for each sub-button */
+  .buttonAdd {
+    background: #0066ff; /* custom color for add item */
+  }
+  
+  .buttonSave {
+    background: #0066ff; /* custom color for save */
+  }
+  
