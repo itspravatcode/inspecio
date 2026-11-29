@@ -1,17 +1,20 @@
 import { ReloadOutlined } from "@ant-design/icons";
-import { App, Button, Col, Popconfirm, Row, Segmented } from "antd";
+import { App, Button, Col, Popconfirm, Result, Row, Segmented } from "antd";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useAcceptJob, useAvailableJobs } from "../../api/hooks";
 import { errorMessage } from "../../api/http";
 import type { PackageType } from "../../api/types";
+import { useAuth } from "../../auth/AuthContext";
 import { EmptyState, ErrorState, FullPageSpinner } from "../../components/Feedback";
 import { JobCard } from "../../components/JobCard";
 import { PageHeader } from "../../components/PageHeader";
 import { formatMoney } from "../../lib/format";
 
 export default function AvailableJobsPage() {
-  const jobs = useAvailableJobs();
+  const { user } = useAuth();
+  const approved = user!.inspectorVerified;
+  const jobs = useAvailableJobs(approved);
   const accept = useAcceptJob();
   const { message } = App.useApp();
   const navigate = useNavigate();
@@ -30,6 +33,16 @@ export default function AvailableJobsPage() {
       },
       onError: (e) => message.error(errorMessage(e)),
     });
+
+  if (!approved) {
+    return (
+      <Result
+        status="info"
+        title="The job board opens once you're approved"
+        subTitle="Our team reviews every new inspector. You'll get a notification and an email as soon as you're approved."
+      />
+    );
+  }
 
   return (
     <>

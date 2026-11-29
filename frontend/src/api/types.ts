@@ -1,6 +1,6 @@
 // Mirrors the backend DTOs (com.inspecio.*.…Dtos). Keep in sync when the API changes.
 
-export type Role = "CLIENT" | "INSPECTOR";
+export type Role = "CLIENT" | "INSPECTOR" | "ADMIN";
 export type PackageType = "BASIC" | "STANDARD" | "PREMIUM";
 export type JobStatus = "LISTED" | "ACCEPTED" | "INITIAL_CHECK_DONE" | "COMPLETED" | "CANCELLED";
 export type PaymentMethod = "UPI" | "CARD" | "NET_BANKING";
@@ -19,6 +19,11 @@ export interface User {
   employeeNo: string | null;
   photoUrl: string | null;
   createdAt: string;
+  emailVerified: boolean;
+  inspectorVerified: boolean;
+  active: boolean;
+  rating: number | null;
+  reviewCount: number;
 }
 
 export interface AuthResponse {
@@ -33,7 +38,7 @@ export interface RegisterRequest {
   password: string;
   phone: string;
   address: string;
-  role: Role;
+  role: Exclude<Role, "ADMIN">;
 }
 
 export interface LoginRequest {
@@ -69,6 +74,8 @@ export interface Party {
   phone: string | null;
   photoUrl: string | null;
   employeeNo: string | null;
+  rating: number | null;
+  reviewCount: number;
 }
 
 export interface Payment {
@@ -93,6 +100,9 @@ export interface Job {
   inspector: Party | null;
   images: { id: number; url: string }[];
   payment: Payment | null;
+  visits: Visit[];
+  review: JobReview | null;
+  shareToken: string | null;
   postedAt: string;
   acceptedAt: string | null;
   initialCheckCompletedAt: string | null;
@@ -107,6 +117,82 @@ export interface CreateJobRequest {
   notes?: string;
   places: string[];
   paymentMethod: PaymentMethod;
+  preferredVisitAt?: string;
+}
+
+export type VisitStatus = "PROPOSED" | "CONFIRMED";
+
+export interface Visit {
+  checkType: CheckType;
+  scheduledAt: string;
+  status: VisitStatus;
+  proposedBy: Role;
+  note: string | null;
+}
+
+export interface JobReview {
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface InspectorProfile {
+  id: number;
+  fullName: string;
+  photoUrl: string | null;
+  employeeNo: string | null;
+  memberSince: string;
+  rating: number | null;
+  reviewCount: number;
+  reviews: { rating: number; comment: string | null; clientFirstName: string; createdAt: string }[];
+}
+
+export type NotificationType =
+  | "JOB_ACCEPTED"
+  | "VISIT_PROPOSED"
+  | "VISIT_CONFIRMED"
+  | "INITIAL_CHECK_SUBMITTED"
+  | "REPORT_READY"
+  | "REVIEW_RECEIVED"
+  | "ACCOUNT_VERIFIED"
+  | "ACCOUNT_DEACTIVATED";
+
+export interface AppNotification {
+  id: number;
+  type: NotificationType;
+  title: string;
+  message: string;
+  jobId: number | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationPage {
+  items: AppNotification[];
+  unreadCount: number;
+}
+
+export interface ShareInfo {
+  token: string;
+  sharedAt: string;
+}
+
+export interface PageResponse<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface AdminStats {
+  clients: number;
+  inspectors: number;
+  pendingInspectors: number;
+  jobsByStatus: Record<JobStatus, number>;
+  revenue: number;
+  averageRating: number | null;
+  reviewCount: number;
 }
 
 export interface InspectionItem {

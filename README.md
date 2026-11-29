@@ -41,8 +41,14 @@ Seeded automatically into an empty database (dev profile, and Docker unless `APP
 |-----------|--------------------------|----------------|
 | Client    | `client@inspecio.dev`    | `Password123!` |
 | Inspector | `inspector@inspecio.dev` | `Password123!` |
+| Admin     | `admin@inspecio.dev`     | `Password123!` |
 
-The seed includes jobs in every state, including a completed one with a full report.
+The seed includes jobs in every state (one completed, with a full report and a review), scheduled visits, and an
+inspector (`rahul@inspecio.dev`) awaiting admin approval. A database seeded by an older version still gets the
+admin account.
+
+**Emails in development:** without SMTP settings, every email (verification links, password resets,
+notifications) is written to the backend log, so you can follow the links from there.
 
 ## How it works
 
@@ -59,6 +65,17 @@ LISTED ──accept──▶ ACCEPTED ──submit move-in──▶ INITIAL_CHEC
 | Move-in check | Inspector | Records items (condition Good/Fair/Poor, description, remark, photo), then submits. Entries are then locked and become visible to the client. |
 | Move-out check | Inspector | Records a reading **linked to each move-in item**, plus any new findings. Submission requires every move-in item to be re-checked. |
 | Report | Both | Each item gets a verdict (Maintained, Worn, Damaged, Improved, Repaired, …) and the report can be downloaded as a PDF. |
+| Review | Client | Rates the inspector 1–5 with an optional comment. The average appears on the inspector's profile and job cards. |
+| Share | Client | Creates a revocable public link (`/r/<token>`) to the report, with contact and payment details hidden. |
+
+**Visits.** Each job has a move-in and a move-out visit time. Either party proposes a time and the other confirms it or
+suggests another. Clients can give a preferred move-in time when booking. The move-out visit must come after the move-in visit.
+
+**Notifications.** Accepting a job, proposing or confirming a visit, submitting a check, writing a review and approving an
+inspector all create an in-app notification (the bell, polled every 30 seconds) and send an email after the database change commits.
+
+**Accounts.** New users confirm their email before they can book or accept jobs. New inspectors also need an admin's
+approval before they see the job board. Admins can deactivate accounts, which takes effect on the user's next request.
 
 ## Architecture
 
@@ -68,16 +85,24 @@ Packaged by feature, each with its entity, repository, service, controller and D
 
 | Package       | Responsibility |
 |---------------|----------------|
-| `user`        | Accounts, registration/login, profile, avatar |
+| `user`        | Accounts, login/refresh/logout, email verification, password reset, hashed one-time tokens |
 | `job`         | Job aggregate and lifecycle, pricing (`PackageType`), access rules (`JobAccess`) |
-| `inspection`  | Inspection items, check submission, comparison report (`Assessment`) |
+| `inspection`  | Inspection items, check submission, comparison report (`Assessment`), share links |
+| `review`      | Client reviews and the inspector rating aggregate |
+| `notification`| In-app notifications, `EmailSender` port (SMTP or log), after-commit async delivery |
+| `admin`       | Platform stats, user approval/deactivation, all-jobs view |
 | `payment`     | Payment record + `PaymentGateway` port (currently `SimulatedPaymentGateway`) |
 | `storage`     | `StorageService` port + local-disk implementation, file serving |
-| `security`    | Stateless JWT (HS256) via Spring Security's OAuth2 resource server |
+| `security`    | Short-lived JWT access tokens (HS256) via Spring Security's OAuth2 resource server |
 | `common`      | `ApiException` and a global handler returning RFC 9457 problem details |
 | `seed`        | Demo data |
 
 Design points:
+
+- **Sessions.** Logging in returns a 15-minute access token, which the web app keeps only in memory, plus a 30-day
+  refresh token in an `HttpOnly`, `SameSite=Strict` cookie scoped to `/api/auth`. The app restores the session on page
+  load and silently refreshes on a 401. Refresh, verification and reset tokens are stored only as SHA-256 hashes.
+  Logout revokes the refresh token, and a password reset revokes all of the user's sessions.
 
 - **Rules live in the domain.** `Job` owns its state transitions. `JobAccess` is the single place that decides who
   can see or act on a job: clients see only their own jobs, inspectors see the open board plus their own assignments, and
@@ -121,7 +146,15 @@ All endpoints are under `/api`. Errors are `application/problem+json` with `deta
 | GET | `/jobs/{id}/items?checkType=` | client (submitted checks) / assigned inspector |
 | POST / DELETE | `/jobs/{id}/items` (multipart: `item` JSON + `photo`) · `/jobs/{id}/items/{itemId}` | assigned inspector |
 | POST | `/jobs/{id}/checks/{INITIAL\|FINAL}/complete` | assigned inspector |
-| GET | `/jobs/{id}/report` | client / assigned inspector |
+| GET | `/jobs/{id}/report` | client / assigned inspector / admin |
+| POST / DELETE | `/jobs/{id}/report/share` | client |
+| GET | `/public/reports/{token}` | public |
+| PUT | `/jobs/{id}/visits/{INITIAL\|FINAL}` (propose) · POST `…/confirm` | client / assigned inspector |
+| POST | `/jobs/{id}/review` | client (completed jobs) |
+| GET | `/inspectors/{id}` (profile + reviews) | any user |
+| GET | `/notifications` · `/notifications/unread-count` · POST `/notifications/{id}/read` · `/notifications/read-all` | any user |
+| POST | `/auth/refresh` · `/auth/logout` · `/auth/verify-email` · `/auth/resend-verification` · `/auth/forgot-password` · `/auth/reset-password` | public (cookie) / user |
+| GET / POST | `/admin/stats` · `/admin/users` · `/admin/users/{id}/approve\|revoke-approval\|activate\|deactivate` · `/admin/jobs` | admin |
 | GET | `/files/{folder}/{name}` | public (unguessable UUID names) |
 
 ## Configuration
@@ -131,7 +164,12 @@ All endpoints are under `/api`. Errors are `application/problem+json` with `deta
 | `SPRING_PROFILES_ACTIVE` | `dev` | `dev` = H2 file DB, `prod` = PostgreSQL |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | local Postgres | `prod` datasource |
 | `APP_JWT_SECRET` | dev-only value | HS256 key, **≥ 32 bytes; must be set in production** |
-| `APP_JWT_TTL` | `PT12H` | Token lifetime |
+| `APP_JWT_TTL` | `PT15M` | Access token lifetime |
+| `APP_REFRESH_TTL` | `P30D` | Session (refresh cookie) lifetime |
+| `APP_COOKIE_SECURE` | `false` (dev) / `true` (prod) | Send the refresh cookie only over HTTPS. Docker Compose defaults to `false` because it serves plain HTTP |
+| `APP_FRONTEND_URL` | `http://localhost:5173` | Base URL for links in emails |
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | unset | SMTP delivery; when unset, emails are logged |
+| `APP_MAIL_FROM` | `Inspecio <no-reply@inspecio.local>` | Sender address |
 | `APP_UPLOAD_DIR` | `./uploads` | Where photos are stored |
 | `APP_CORS_ORIGINS` | `http://localhost:*` | Only needed if the SPA is served from a different origin than the API |
 | `APP_SEED` | `true` (dev) / `false` (prod) | Seed demo data into an empty DB |

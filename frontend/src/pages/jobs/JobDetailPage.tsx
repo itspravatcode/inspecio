@@ -29,6 +29,9 @@ import type { Job, Party } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { EmptyState, ErrorState, FullPageSpinner } from "../../components/Feedback";
 import { JobProgress } from "../../components/JobProgress";
+import { RatingSummary } from "../../components/Rating";
+import { ReviewCard } from "../../components/ReviewCard";
+import { VisitScheduler } from "../../components/VisitScheduler";
 import { PageHeader } from "../../components/PageHeader";
 import { StatusTag } from "../../components/Tags";
 import { UserAvatar } from "../../components/UserAvatar";
@@ -42,12 +45,25 @@ function PartyCard({ title, party, empty }: { title: string; party: Party | null
         <Flex gap={12} align="center">
           <UserAvatar name={party.fullName} photoUrl={party.photoUrl} size={48} />
           <div style={{ minWidth: 0 }}>
-            <Typography.Text strong>{party.fullName}</Typography.Text>
+            {party.employeeNo ? (
+              <Link to={`/app/inspectors/${party.id}`}><Typography.Text strong>{party.fullName}</Typography.Text></Link>
+            ) : (
+              <Typography.Text strong>{party.fullName}</Typography.Text>
+            )}
             {party.employeeNo && <Tag style={{ marginLeft: 8 }}>{party.employeeNo}</Tag>}
+            {party.employeeNo && (
+              <div><RatingSummary rating={party.rating} count={party.reviewCount} size={12} /></div>
+            )}
             {party.email ? (
               <div style={{ fontSize: 13, marginTop: 4 }}>
-                <div><MailOutlined /> <a href={`mailto:${party.email}`}>{party.email}</a></div>
-                <div><PhoneOutlined /> <a href={`tel:${party.phone}`}>{party.phone}</a></div>
+                <Flex gap={6} align="baseline">
+                  <MailOutlined />
+                  <a href={`mailto:${party.email}`} style={{ minWidth: 0, overflowWrap: "anywhere" }}>{party.email}</a>
+                </Flex>
+                <Flex gap={6} align="baseline">
+                  <PhoneOutlined />
+                  <a href={`tel:${party.phone}`}>{party.phone}</a>
+                </Flex>
               </div>
             ) : (
               <Typography.Text type="secondary" style={{ display: "block", fontSize: 13 }}>
@@ -75,10 +91,11 @@ function Actions({ job }: { job: Job }) {
   const initialDone = !!job.initialCheckCompletedAt;
   const finalDone = !!job.finalCheckCompletedAt;
 
-  if (isClient) {
+  // Clients and admins get read-only navigation; only clients can cancel.
+  if (isClient || user!.role === "ADMIN") {
     return (
       <>
-        {job.status === "LISTED" && (
+        {isClient && job.status === "LISTED" && (
           <Popconfirm
             title="Cancel this request?"
             description="Your payment will be refunded in full."
@@ -163,7 +180,9 @@ export default function JobDetailPage() {
   return (
     <>
       <PageHeader
-        backTo={isClient || j.status !== "LISTED" ? "/app/jobs" : "/app/jobs/available"}
+        backTo={
+          user!.role === "ADMIN" ? "/app/admin/jobs" : isClient || j.status !== "LISTED" ? "/app/jobs" : "/app/jobs/available"
+        }
         title={
           <Space wrap>
             {j.packageName} inspection <StatusTag status={j.status} />
@@ -257,6 +276,8 @@ export default function JobDetailPage() {
           <Space direction="vertical" size={16} style={{ width: "100%" }}>
             <PartyCard title="Client" party={j.client} empty="" />
             <PartyCard title="Inspector" party={j.inspector} empty="No inspector has accepted this job yet." />
+            <VisitScheduler job={j} />
+            <ReviewCard job={j} />
             {j.payment && (
               <Card title="Payment" size="small">
                 <Descriptions column={1} size="small">

@@ -23,9 +23,14 @@ public class UserService {
         this.storage = storage;
     }
 
+    /** Loads the acting user. Deactivated accounts are rejected on every request, not just at login. */
     @Transactional(readOnly = true)
     public User require(Long id) {
-        return users.findById(id).orElseThrow(() -> ApiException.unauthorized("Your account no longer exists"));
+        User user = users.findById(id).orElseThrow(() -> ApiException.unauthorized("Your account no longer exists"));
+        if (!user.isActive()) {
+            throw ApiException.forbidden("This account has been deactivated");
+        }
+        return user;
     }
 
     @Transactional(readOnly = true)

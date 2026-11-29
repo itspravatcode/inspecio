@@ -6,7 +6,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.inspecio.common.ApiException;
+import com.inspecio.inspection.CheckType;
 import com.inspecio.payment.Payment;
+import com.inspecio.review.Review;
+import com.inspecio.user.Role;
 import com.inspecio.user.User;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
@@ -87,6 +90,20 @@ public class Job {
     @OneToOne(mappedBy = "job", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Payment payment;
 
+    @OneToMany(mappedBy = "job", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("checkType")
+    private List<Visit> visits = new ArrayList<>();
+
+    @OneToOne(mappedBy = "job", fetch = FetchType.LAZY)
+    private Review review;
+
+    /** Random token for the public read-only report link; null when not shared. */
+    @Column(name = "share_token", length = 64)
+    private String shareToken;
+
+    @Column(name = "shared_at")
+    private Instant sharedAt;
+
     @Column(name = "posted_at", nullable = false)
     private Instant postedAt;
 
@@ -143,6 +160,56 @@ public class Job {
         requireStatus(JobStatus.LISTED, "Only jobs that have not been accepted yet can be cancelled");
         this.status = JobStatus.CANCELLED;
         this.cancelledAt = Instant.now();
+    }
+
+    public java.util.Optional<Visit> visit(CheckType checkType) {
+        return visits.stream().filter(v -> v.getCheckType() == checkType).findFirst();
+    }
+
+    /**
+     * Proposes a time for a visit, replacing any earlier proposal or confirmation. Proposals are only
+     * allowed while that check is still ahead, and the move-out visit must come after the move-in visit.
+     */
+    public Visit proposeVisit(CheckType checkType, Instant at, Role by, String note) {
+        if (!at.isAfter(Instant.now())) {
+            throw ApiException.badRequest("Choose a time in the future");
+        }
+        boolean open = switch (checkType) {
+            case INITIAL -> status == JobStatus.LISTED || status == JobStatus.ACCEPTED;
+            case FINAL -> status == JobStatus.ACCEPTED || status == JobStatus.INITIAL_CHECK_DONE;
+        };
+        if (!open) {
+            throw ApiException.conflict("This visit can no longer be scheduled");
+        }
+        if (checkType == CheckType.FINAL) {
+            visit(CheckType.INITIAL).filter(v -> !at.isAfter(v.getScheduledAt())).ifPresent(v -> {
+                throw ApiException.badRequest("The move-out visit must be after the move-in visit");
+            });
+        } else {
+            visit(CheckType.FINAL).filter(v -> !at.isBefore(v.getScheduledAt())).ifPresent(v -> {
+                throw ApiException.badRequest("The move-in visit must be before the move-out visit");
+            });
+        }
+        Visit visit = visit(checkType).orElseGet(() -> {
+            Visit created = new Visit(this, checkType);
+            visits.add(created);
+            return created;
+        });
+        visit.propose(at, by, note);
+        return visit;
+    }
+
+    /** Confirms a proposal. Only the party who did not propose it may confirm. */
+    public Visit confirmVisit(CheckType checkType, Role by) {
+        Visit visit = visit(checkType).orElseThrow(() -> ApiException.notFound("Visit"));
+        if (visit.getStatus() == VisitStatus.CONFIRMED) {
+            throw ApiException.conflict("This visit is already confirmed");
+        }
+        if (visit.getProposedBy() == by) {
+            throw ApiException.conflict("Waiting for the other party to confirm your proposed time");
+        }
+        visit.confirm();
+        return visit;
     }
 
     public boolean isOwnedBy(User user) {

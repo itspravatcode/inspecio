@@ -6,9 +6,10 @@ import {
   ToolOutlined,
 } from "@ant-design/icons";
 import { Alert, Button, Card, Col, List, Row, Typography, theme } from "antd";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
+import dayjs from "dayjs";
 import { useAvailableJobs, useMyJobs } from "../api/hooks";
-import type { Job } from "../api/types";
+import type { Job, Role } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { EmptyState, ErrorState, FullPageSpinner } from "../components/Feedback";
 import { JobCard } from "../components/JobCard";
@@ -16,15 +17,18 @@ import { PageHeader } from "../components/PageHeader";
 import { StatCard } from "../components/StatCard";
 import { StatusTag } from "../components/Tags";
 import { formatMoney, fromNow } from "../lib/format";
-import { statusMeta } from "../lib/labels";
+import { checkLabel, statusMeta, visitState } from "../lib/labels";
 
 /** What the current user should do next for a job, or null if nothing. */
-function nextAction(job: Job, isClient: boolean): string | null {
-  if (isClient) {
+function nextAction(job: Job, role: Role): string | null {
+  const awaiting = job.inspector ? job.visits.find((v) => visitState(v, role).awaitingMe) : undefined;
+  if (awaiting) return `Confirm the proposed ${checkLabel[awaiting.checkType].short.toLowerCase()} visit time`;
+  if (role === "CLIENT") {
     if (job.status === "INITIAL_CHECK_DONE") return "Move-in report ready to view";
-    if (job.status === "COMPLETED") return "Comparison report ready";
+    if (job.status === "COMPLETED" && !job.review) return "Report ready. Rate your inspector";
     return null;
   }
+  if (job.status === "ACCEPTED" && !job.visits.some((v) => v.checkType === "INITIAL")) return "Agree a time for the move-in visit";
   if (job.status === "ACCEPTED") return "Perform the move-in check";
   if (job.status === "INITIAL_CHECK_DONE") return "Perform the move-out check";
   return null;
@@ -34,8 +38,11 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const { token } = theme.useToken();
   const isClient = user!.role === "CLIENT";
+  const isAdmin = user!.role === "ADMIN";
   const jobs = useMyJobs();
-  const available = useAvailableJobs(!isClient);
+  const available = useAvailableJobs(user!.role === "INSPECTOR" && user!.inspectorVerified);
+
+  if (isAdmin) return <Navigate to="/app/admin" replace />;
 
   if (jobs.isLoading) return <FullPageSpinner />;
   if (jobs.error) return <ErrorState error={jobs.error} onRetry={jobs.refetch} />;
@@ -43,9 +50,15 @@ export default function DashboardPage() {
   const list = jobs.data ?? [];
   const count = (...s: Job["status"][]) => list.filter((j) => s.includes(j.status)).length;
   const todo = list
-    .map((job) => ({ job, action: nextAction(job, isClient) }))
+    .map((job) => ({ job, action: nextAction(job, user!.role) }))
     .filter((x): x is { job: Job; action: string } => x.action !== null);
   const firstName = user!.fullName.split(" ")[0];
+  const upcoming = list
+    .filter((j) => j.status !== "CANCELLED" && j.status !== "COMPLETED")
+    .flatMap((job) => job.visits.map((visit) => ({ job, visit })))
+    .filter(({ visit }) => dayjs(visit.scheduledAt).isAfter(dayjs()))
+    .sort((a, b) => a.visit.scheduledAt.localeCompare(b.visit.scheduledAt))
+    .slice(0, 4);
 
   return (
     <>
@@ -58,9 +71,11 @@ export default function DashboardPage() {
               <Button type="primary" icon={<PlusOutlined />}>New inspection</Button>
             </Link>
           ) : (
-            <Link to="/app/jobs/available">
-              <Button type="primary" icon={<FileSearchOutlined />}>Browse job board</Button>
-            </Link>
+            user!.inspectorVerified && (
+              <Link to="/app/jobs/available">
+                <Button type="primary" icon={<FileSearchOutlined />}>Browse job board</Button>
+              </Link>
+            )
           )
         }
       />
@@ -104,6 +119,34 @@ export default function DashboardPage() {
         )}
       </Row>
 
+      {upcoming.length > 0 && (
+        <Card title="Upcoming visits" style={{ marginTop: 16 }}>
+          <Row gutter={[16, 16]}>
+            {upcoming.map(({ job, visit }) => {
+              const state = visitState(visit, user!.role);
+              return (
+                <Col xs={24} sm={12} xl={6} key={`${job.id}-${visit.checkType}`}>
+                  <Link to={`/app/jobs/${job.id}`} style={{ color: "inherit" }}>
+                    <Card size="small" hoverable style={{ height: "100%" }}>
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        {checkLabel[visit.checkType].short} visit
+                      </Typography.Text>
+                      <div style={{ fontWeight: 600, fontSize: 16 }}>{dayjs(visit.scheduledAt).format("ddd D MMM, h:mm A")}</div>
+                      <Typography.Text className="clamp-2" style={{ fontSize: 13 }}>{job.address}</Typography.Text>
+                      <div style={{ marginTop: 6 }}>
+                        <Typography.Text style={{ fontSize: 12, color: state.awaitingMe ? token.colorWarning : token.colorTextSecondary }}>
+                          {state.awaitingMe ? "Needs your confirmation" : state.label}
+                        </Typography.Text>
+                      </div>
+                    </Card>
+                  </Link>
+                </Col>
+              );
+            })}
+          </Row>
+        </Card>
+      )}
+
       <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
         <Col xs={24} lg={10}>
           <Card title="Needs your attention" style={{ height: "100%" }}>
@@ -137,9 +180,11 @@ export default function DashboardPage() {
                 title={isClient ? "No inspections yet" : "No assignments yet"}
                 description={isClient ? "Book your first inspection in a couple of minutes." : "Accept a job from the board to get started."}
                 action={
-                  <Link to={isClient ? "/app/jobs/new" : "/app/jobs/available"}>
-                    <Button type="primary">{isClient ? "Book an inspection" : "Open job board"}</Button>
-                  </Link>
+                  (isClient || user!.inspectorVerified) && (
+                    <Link to={isClient ? "/app/jobs/new" : "/app/jobs/available"}>
+                      <Button type="primary">{isClient ? "Book an inspection" : "Open job board"}</Button>
+                    </Link>
+                  )
                 }
               />
             ) : (

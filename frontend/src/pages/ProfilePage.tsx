@@ -6,7 +6,9 @@ import { errorMessage } from "../api/http";
 import type { ChangePasswordRequest, UpdateProfileRequest } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { PageHeader } from "../components/PageHeader";
+import { RatingSummary } from "../components/Rating";
 import { UserAvatar } from "../components/UserAvatar";
+import { roleLabel } from "../lib/labels";
 import { formatDate } from "../lib/format";
 
 export default function ProfilePage() {
@@ -60,10 +62,18 @@ export default function ProfilePage() {
                 <Button size="small" icon={<CameraOutlined />} loading={photo.isPending}>Change photo</Button>
               </Upload>
               <Typography.Title level={4} style={{ margin: 0 }}>{u.fullName}</Typography.Title>
-              <Tag color="processing">{u.role === "CLIENT" ? "Client" : "Inspector"}</Tag>
+              <Tag color="processing">{roleLabel[u.role]}</Tag>
             </Flex>
             <Descriptions column={1} size="small" style={{ marginTop: 24 }}>
-              <Descriptions.Item label="Email">{u.email}</Descriptions.Item>
+              <Descriptions.Item label="Email">
+                {u.email}{" "}
+                {u.emailVerified ? <Tag color="green">Confirmed</Tag> : <Tag color="gold">Unconfirmed</Tag>}
+              </Descriptions.Item>
+              {u.role === "INSPECTOR" && (
+                <Descriptions.Item label="Rating">
+                  <RatingSummary rating={u.rating} count={u.reviewCount} />
+                </Descriptions.Item>
+              )}
               {u.employeeNo && <Descriptions.Item label="Employee no.">{u.employeeNo}</Descriptions.Item>}
               <Descriptions.Item label="Member since">{formatDate(u.createdAt)}</Descriptions.Item>
             </Descriptions>

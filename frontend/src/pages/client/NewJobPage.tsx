@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Col,
+  DatePicker,
   Descriptions,
   Flex,
   Form,
@@ -20,12 +21,14 @@ import {
   theme,
   type UploadFile,
 } from "antd";
+import dayjs, { type Dayjs } from "dayjs";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { jobApi } from "../../api/endpoints";
 import { usePricing } from "../../api/hooks";
 import { errorMessage } from "../../api/http";
 import type { CreateJobRequest, PackageInfo, PackageType, PaymentMethod } from "../../api/types";
+import { useAuth } from "../../auth/AuthContext";
 import { ErrorState, FullPageSpinner } from "../../components/Feedback";
 import { PageHeader } from "../../components/PageHeader";
 import { formatMoney } from "../../lib/format";
@@ -40,10 +43,11 @@ interface FormValues {
   gpsLink?: string;
   notes?: string;
   places?: string[];
+  preferredVisitAt?: Dayjs;
   paymentMethod: PaymentMethod;
 }
 
-const stepFields: (keyof FormValues)[][] = [["packageType"], ["address", "gpsLink", "notes", "places"], [], ["paymentMethod"]];
+const stepFields: (keyof FormValues)[][] = [["packageType"], ["address", "gpsLink", "notes", "places", "preferredVisitAt"], [], ["paymentMethod"]];
 
 function PackagePicker({ value, onChange, packages }: { value?: PackageType; onChange?: (v: PackageType) => void; packages: PackageInfo[] }) {
   const { token } = theme.useToken();
@@ -95,6 +99,7 @@ function PackagePicker({ value, onChange, packages }: { value?: PackageType; onC
 }
 
 export default function NewJobPage() {
+  const { user } = useAuth();
   const pricing = usePricing();
   const [form] = Form.useForm<FormValues>();
   const [step, setStep] = useState(0);
@@ -130,6 +135,7 @@ export default function NewJobPage() {
       gpsLink: values.gpsLink || undefined,
       notes: values.notes || undefined,
       places: selected?.customPlaces ? values.places ?? [] : [],
+      preferredVisitAt: values.preferredVisitAt?.toISOString(),
       paymentMethod: values.paymentMethod,
     };
     setSubmitting(true);
@@ -201,6 +207,18 @@ export default function NewJobPage() {
                 <Select mode="tags" tokenSeparators={[","]} open={false} placeholder="e.g. Master bathroom, Balcony, Garden" />
               </Form.Item>
             )}
+            <Form.Item
+              name="preferredVisitAt"
+              label="Preferred move-in visit"
+              extra="Optional. The inspector who accepts the job can confirm it or suggest another time."
+            >
+              <DatePicker
+                showTime={{ format: "h:mm A", minuteStep: 15, defaultOpenValue: dayjs().hour(10).minute(0).second(0) }}
+                format="ddd D MMM YYYY, h:mm A"
+                style={{ width: "100%", maxWidth: 320 }}
+                disabledDate={(d) => d.isBefore(dayjs(), "day")}
+              />
+            </Form.Item>
             <Form.Item name="notes" label="Notes for the inspector" rules={[{ max: 2000 }]}>
               <Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} placeholder="Access instructions, areas of concern, move-in date…" />
             </Form.Item>
@@ -242,6 +260,9 @@ export default function NewJobPage() {
                       <Flex gap={4} wrap>{(values.places ?? []).map((p) => <Tag key={p}>{p}</Tag>)}</Flex>
                     </Descriptions.Item>
                   )}
+                  <Descriptions.Item label="Preferred visit">
+                    {values.preferredVisitAt ? values.preferredVisitAt.format("ddd D MMM YYYY, h:mm A") : "To be agreed"}
+                  </Descriptions.Item>
                   <Descriptions.Item label="Photos">{files.length || "None"}</Descriptions.Item>
                   {values.notes && <Descriptions.Item label="Notes">{values.notes}</Descriptions.Item>}
                 </Descriptions>
@@ -281,7 +302,14 @@ export default function NewJobPage() {
               Continue
             </Button>
           ) : (
-            <Button type="primary" size="large" loading={submitting} onClick={submit}>
+            <Button
+              type="primary"
+              size="large"
+              loading={submitting}
+              disabled={!user!.emailVerified}
+              title={user!.emailVerified ? undefined : "Confirm your email address first"}
+              onClick={submit}
+            >
               Pay {formatMoney(total)} & post job
             </Button>
           )}

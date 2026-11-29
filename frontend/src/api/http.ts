@@ -1,41 +1,78 @@
-import axios, { AxiosError } from "axios";
-import type { ProblemDetail } from "./types";
-
-const TOKEN_KEY = "inspecio.token";
-
-export const tokenStorage = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
-};
+import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
+import type { AuthResponse, ProblemDetail } from "./types";
 
 /** Base URL for the API. Empty means same origin (Vite proxy in dev, nginx in Docker). */
 export const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 
-export const http = axios.create({ baseURL: API_BASE });
+/**
+ * The short-lived access token lives only in memory. The long-lived refresh token is an HttpOnly
+ * cookie the browser sends to /api/auth/refresh, so page scripts never see it.
+ */
+let accessToken: string | null = null;
+
+export const session = {
+  token: () => accessToken,
+  set: (token: string | null) => {
+    accessToken = token;
+  },
+};
+
+export const http = axios.create({ baseURL: API_BASE, withCredentials: true });
 
 http.interceptors.request.use((config) => {
-  const token = tokenStorage.get();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
   }
   return config;
 });
 
-type UnauthorizedListener = () => void;
-let onUnauthorized: UnauthorizedListener | null = null;
+type SessionListener = { onRefreshed: (r: AuthResponse) => void; onExpired: () => void };
+let listener: SessionListener | null = null;
 
-/** The auth provider registers here so an expired token anywhere logs the user out. */
-export function setUnauthorizedListener(listener: UnauthorizedListener | null) {
-  onUnauthorized = listener;
+/** The auth provider registers here to learn about silent refreshes and expired sessions. */
+export function setSessionListener(next: SessionListener | null) {
+  listener = next;
 }
+
+let refreshing: Promise<AuthResponse> | null = null;
+
+/**
+ * Exchanges the refresh cookie for a new access token. Concurrent callers share one request,
+ * so a burst of 401s triggers a single refresh.
+ */
+export function refreshSession(): Promise<AuthResponse> {
+  refreshing ??= axios
+    .post<AuthResponse>(`${API_BASE}/api/auth/refresh`, null, { withCredentials: true })
+    .then((r) => {
+      if (r.status === 204 || !r.data) {
+        throw new Error("No session");
+      }
+      accessToken = r.data.token;
+      listener?.onRefreshed(r.data);
+      return r.data;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
 http.interceptors.response.use(
   (response) => response,
-  (error: AxiosError) => {
-    const isAuthCall = error.config?.url?.startsWith("/api/auth/");
-    if (error.response?.status === 401 && !isAuthCall && tokenStorage.get()) {
-      onUnauthorized?.();
+  async (error: AxiosError) => {
+    const config = error.config as RetriableConfig | undefined;
+    const isAuthCall = config?.url?.startsWith("/api/auth/");
+    if (error.response?.status === 401 && config && !config._retried && !isAuthCall && accessToken) {
+      config._retried = true;
+      try {
+        await refreshSession();
+        return http(config);
+      } catch {
+        accessToken = null;
+        listener?.onExpired();
+      }
     }
     return Promise.reject(error);
   },

@@ -11,6 +11,8 @@ import com.inspecio.job.JobDtos.JobResponse;
 import com.inspecio.job.JobMapper;
 import com.inspecio.job.JobService;
 import com.inspecio.job.JobStatus;
+import com.inspecio.notification.NotificationService;
+import com.inspecio.notification.NotificationType;
 import com.inspecio.storage.StorageService;
 import com.inspecio.user.User;
 import com.inspecio.user.UserService;
@@ -27,24 +29,23 @@ public class InspectionService {
     private final UserService users;
     private final StorageService storage;
     private final JobMapper jobMapper;
+    private final NotificationService notifications;
 
     public InspectionService(InspectionItemRepository items, JobService jobService, UserService users,
-            StorageService storage, JobMapper jobMapper) {
+            StorageService storage, JobMapper jobMapper, NotificationService notifications) {
         this.items = items;
         this.jobService = jobService;
         this.users = users;
         this.storage = storage;
         this.jobMapper = jobMapper;
+        this.notifications = notifications;
     }
 
     @Transactional(readOnly = true)
     public List<ItemResponse> list(Long userId, Long jobId, CheckType checkType) {
         User user = users.require(userId);
         Job job = jobService.load(jobId);
-        JobAccess.requireView(user, job);
-        if (!job.isOwnedBy(user) && !job.isAssignedTo(user)) {
-            throw ApiException.forbidden("Inspection details are only visible to the client and the assigned inspector");
-        }
+        JobAccess.requireParticipant(user, job);
         List<InspectionItem> result = checkType == null
                 ? items.findByJobIdOrderByIdAsc(jobId)
                 : items.findByJobIdAndCheckTypeOrderByIdAsc(jobId, checkType);
@@ -119,6 +120,10 @@ public class InspectionService {
                 throw ApiException.conflict("Record at least one item before submitting the initial check");
             }
             job.completeInitialCheck();
+            notifications.notify(job.getClient(), NotificationType.INITIAL_CHECK_SUBMITTED, "Your move-in report is ready",
+                    inspector.getFullName() + " submitted the move-in check for " + job.getAddress()
+                            + ". Review the recorded condition of each item now; it is the baseline for move-out.",
+                    job.getId());
         } else {
             List<InspectionItem> all = items.findByJobIdOrderByIdAsc(jobId);
             List<String> missing = all.stream()
@@ -131,6 +136,10 @@ public class InspectionService {
                 throw ApiException.conflict("Every initial item needs a final reading. Missing: " + String.join(", ", missing));
             }
             job.completeFinalCheck();
+            notifications.notify(job.getClient(), NotificationType.REPORT_READY, "Your comparison report is ready",
+                    "The move-out check for " + job.getAddress() + " is complete. View the comparison report, "
+                            + "download it as a PDF, and rate your inspector.",
+                    job.getId());
         }
         return jobMapper.toResponse(job, inspector);
     }

@@ -44,7 +44,12 @@ export default function LoginPage() {
         <Form.Item name="email" label="Email" rules={[{ required: true, type: "email", message: "Enter a valid email" }]}>
           <Input prefix={<MailOutlined />} autoComplete="email" autoFocus />
         </Form.Item>
-        <Form.Item name="password" label="Password" rules={[{ required: true, message: "Enter your password" }]}>
+        <Form.Item
+          name="password"
+          label="Password"
+          extra={<Link to="/forgot-password">Forgot password?</Link>}
+          rules={[{ required: true, message: "Enter your password" }]}
+        >
           <Input.Password prefix={<LockOutlined />} autoComplete="current-password" />
         </Form.Item>
         <Button type="primary" htmlType="submit" block loading={loading}>
@@ -58,7 +63,7 @@ export default function LoginPage() {
           message="Demo accounts"
           description={
             <Typography.Text style={{ fontSize: 13 }}>
-              client@inspecio.dev · inspector@inspecio.dev
+              client@ · inspector@ · admin@inspecio.dev
               <br />
               Password: <Typography.Text code>Password123!</Typography.Text>
             </Typography.Text>

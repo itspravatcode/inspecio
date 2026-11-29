@@ -70,4 +70,18 @@ public class InspectionController {
     public ReportResponse report(@AuthenticationPrincipal Jwt jwt, @PathVariable Long jobId) {
         return reportService.build(CurrentUser.id(jwt), jobId);
     }
+
+    /** Creates a public read-only link to the completed report (idempotent). */
+    @PostMapping("/report/share")
+    @PreAuthorize("hasRole('CLIENT')")
+    public ReportService.ShareResponse share(@AuthenticationPrincipal Jwt jwt, @PathVariable Long jobId) {
+        return reportService.share(CurrentUser.id(jwt), jobId);
+    }
+
+    @DeleteMapping("/report/share")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('CLIENT')")
+    public void revokeShare(@AuthenticationPrincipal Jwt jwt, @PathVariable Long jobId) {
+        reportService.revokeShare(CurrentUser.id(jwt), jobId);
+    }
 }

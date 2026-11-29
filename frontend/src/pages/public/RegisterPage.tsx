@@ -60,7 +60,8 @@ export default function RegisterPage() {
     setError(null);
     try {
       await register(values);
-      navigate(values.role === "CLIENT" ? "/app/jobs/new" : "/app/jobs/available", { replace: true });
+      // New accounts must confirm their email first; the dashboard explains the next step.
+      navigate("/app", { replace: true });
     } catch (e) {
       const fields = fieldErrors(e);
       if (Object.keys(fields).length) {

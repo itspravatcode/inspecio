@@ -3,7 +3,9 @@ package com.inspecio.job;
 import java.util.Arrays;
 import java.util.List;
 
+import com.inspecio.inspection.CheckType;
 import com.inspecio.job.JobDtos.CreateJobRequest;
+import com.inspecio.job.JobDtos.ProposeVisitRequest;
 import com.inspecio.job.JobDtos.JobResponse;
 import com.inspecio.job.JobDtos.PackageResponse;
 import com.inspecio.security.CurrentUser;
@@ -16,6 +18,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -77,5 +80,18 @@ public class JobController {
     @PreAuthorize("hasRole('CLIENT')")
     public JobResponse cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable Long jobId) {
         return jobService.cancel(CurrentUser.id(jwt), jobId);
+    }
+
+    /** Proposes (or re-proposes) a time for the move-in or move-out visit. */
+    @PutMapping("/api/jobs/{jobId}/visits/{checkType}")
+    public JobResponse proposeVisit(@AuthenticationPrincipal Jwt jwt, @PathVariable Long jobId,
+            @PathVariable CheckType checkType, @Valid @RequestBody ProposeVisitRequest request) {
+        return jobService.proposeVisit(CurrentUser.id(jwt), jobId, checkType, request);
+    }
+
+    @PostMapping("/api/jobs/{jobId}/visits/{checkType}/confirm")
+    public JobResponse confirmVisit(@AuthenticationPrincipal Jwt jwt, @PathVariable Long jobId,
+            @PathVariable CheckType checkType) {
+        return jobService.confirmVisit(CurrentUser.id(jwt), jobId, checkType);
     }
 }

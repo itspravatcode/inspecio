@@ -1,10 +1,12 @@
 import {
   AppstoreOutlined,
+  AuditOutlined,
   FileSearchOutlined,
   LogoutOutlined,
   MenuOutlined,
   PlusCircleOutlined,
   ProfileOutlined,
+  TeamOutlined,
   UnorderedListOutlined,
   UserOutlined,
 } from "@ant-design/icons";
@@ -12,7 +14,9 @@ import { Button, Dropdown, Flex, Grid, Layout, Menu, Typography, theme, type Men
 import { useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthContext";
+import { AccountBanners } from "../components/AccountBanners";
 import { Logo } from "../components/Logo";
+import { NotificationBell } from "../components/NotificationBell";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { UserAvatar } from "../components/UserAvatar";
 
@@ -31,26 +35,36 @@ export function AppLayout() {
   const isClient = user.role === "CLIENT";
   const mobile = !screens.lg;
 
+  const roleItems: Record<typeof user.role, NonNullable<MenuProps["items"]>> = {
+    CLIENT: [
+      { key: "/app", icon: <AppstoreOutlined />, label: "Dashboard" },
+      { key: "/app/jobs/new", icon: <PlusCircleOutlined />, label: "New inspection" },
+      { key: "/app/jobs", icon: <UnorderedListOutlined />, label: "My inspections" },
+    ],
+    INSPECTOR: [
+      { key: "/app", icon: <AppstoreOutlined />, label: "Dashboard" },
+      { key: "/app/jobs/available", icon: <FileSearchOutlined />, label: "Job board" },
+      { key: "/app/jobs", icon: <UnorderedListOutlined />, label: "My assignments" },
+    ],
+    ADMIN: [
+      { key: "/app/admin", icon: <AppstoreOutlined />, label: "Overview" },
+      { key: "/app/admin/users", icon: <TeamOutlined />, label: "Users" },
+      { key: "/app/admin/jobs", icon: <AuditOutlined />, label: "All jobs" },
+    ],
+  };
   const items: MenuProps["items"] = [
-    { key: "/app", icon: <AppstoreOutlined />, label: "Dashboard" },
-    ...(isClient
-      ? [
-          { key: "/app/jobs/new", icon: <PlusCircleOutlined />, label: "New inspection" },
-          { key: "/app/jobs", icon: <UnorderedListOutlined />, label: "My inspections" },
-        ]
-      : [
-          { key: "/app/jobs/available", icon: <FileSearchOutlined />, label: "Job board" },
-          { key: "/app/jobs", icon: <UnorderedListOutlined />, label: "My assignments" },
-        ]),
+    ...roleItems[user.role],
     { key: "/app/profile", icon: <UserOutlined />, label: "Profile" },
   ];
+  const workspace = { CLIENT: "Client workspace", INSPECTOR: "Inspector workspace", ADMIN: "Admin console" }[user.role];
 
   // Highlight the most specific menu entry that matches the current path.
   const selected =
     items
       .map((i) => String(i!.key))
       .filter((key) => location.pathname === key || (key !== "/app" && location.pathname.startsWith(key + "/")))
-      .sort((a, b) => b.length - a.length)[0] ?? (location.pathname === "/app" ? "/app" : "/app/jobs");
+      .sort((a, b) => b.length - a.length)[0] ??
+    (user.role === "ADMIN" ? "/app/admin/jobs" : location.pathname === "/app" ? "/app" : "/app/jobs");
 
   const userMenu: MenuProps["items"] = [
     { key: "profile", icon: <ProfileOutlined />, label: "Profile", onClick: () => navigate("/app/profile") },
@@ -61,8 +75,7 @@ export function AppLayout() {
       danger: true,
       label: "Log out",
       onClick: () => {
-        logout();
-        navigate("/login");
+        logout().finally(() => navigate("/login"));
       },
     },
   ];
@@ -119,7 +132,8 @@ export function AppLayout() {
                 />
               )}
               <Typography.Text type="secondary" ellipsis>
-                {isClient ? "Client workspace" : `Inspector workspace${user.employeeNo ? ` · ${user.employeeNo}` : ""}`}
+                {workspace}
+                {user.employeeNo ? ` · ${user.employeeNo}` : ""}
               </Typography.Text>
             </Flex>
             <Flex align="center" gap={8}>
@@ -130,6 +144,7 @@ export function AppLayout() {
                   </Button>
                 </Link>
               )}
+              <NotificationBell />
               <ThemeToggle />
               <Dropdown menu={{ items: userMenu }} trigger={["click"]} placement="bottomRight">
                 <Button type="text" style={{ height: 44, padding: "0 8px" }}>
@@ -144,6 +159,7 @@ export function AppLayout() {
         </Header>
         <Content style={{ padding: mobile ? 16 : 32 }}>
           <div className="page">
+            <AccountBanners />
             <Outlet />
           </div>
         </Content>

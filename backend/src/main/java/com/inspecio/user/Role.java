@@ -2,5 +2,7 @@ package com.inspecio.user;
 
 public enum Role {
     CLIENT,
-    INSPECTOR
+    INSPECTOR,
+    /** Platform operator. Cannot be chosen at registration. */
+    ADMIN
 }

@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { inspectionApi, jobApi } from "./endpoints";
-import type { CheckType, CreateItemRequest, Job } from "./types";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { adminApi, inspectionApi, jobApi, notificationApi, userApi, type UserQuery } from "./endpoints";
+import type { CheckType, CreateItemRequest, Job, JobStatus } from "./types";
 
 export const queryKeys = {
   pricing: ["pricing"] as const,
@@ -9,6 +9,10 @@ export const queryKeys = {
   job: (id: number) => ["jobs", id] as const,
   items: (jobId: number) => ["jobs", jobId, "items"] as const,
   report: (jobId: number) => ["jobs", jobId, "report"] as const,
+  notifications: ["notifications"] as const,
+  unread: ["notifications", "unread"] as const,
+  inspector: (id: number) => ["inspectors", id] as const,
+  admin: ["admin"] as const,
 };
 
 export const usePricing = () =>
@@ -80,5 +84,106 @@ export function useCompleteCheck(jobId: number) {
   return useMutation({
     mutationFn: (checkType: CheckType) => inspectionApi.completeCheck(jobId, checkType),
     onSuccess: onUpdated,
+  });
+}
+
+// --- scheduling & reviews ---
+
+export function useProposeVisit(jobId: number) {
+  const onUpdated = useJobUpdated();
+  return useMutation({
+    mutationFn: ({ checkType, scheduledAt, note }: { checkType: CheckType; scheduledAt: string; note?: string }) =>
+      jobApi.proposeVisit(jobId, checkType, scheduledAt, note),
+    onSuccess: onUpdated,
+  });
+}
+
+export function useConfirmVisit(jobId: number) {
+  const onUpdated = useJobUpdated();
+  return useMutation({
+    mutationFn: (checkType: CheckType) => jobApi.confirmVisit(jobId, checkType),
+    onSuccess: onUpdated,
+  });
+}
+
+export function useReviewJob(jobId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ rating, comment }: { rating: number; comment?: string }) => jobApi.review(jobId, rating, comment),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["jobs"] }),
+  });
+}
+
+export const useInspectorProfile = (id: number) =>
+  useQuery({ queryKey: queryKeys.inspector(id), queryFn: () => userApi.inspector(id), enabled: Number.isFinite(id) });
+
+// --- sharing ---
+
+export function useShareReport(jobId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => inspectionApi.share(jobId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.job(jobId) }),
+  });
+}
+
+export function useRevokeShare(jobId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => inspectionApi.revokeShare(jobId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.job(jobId) }),
+  });
+}
+
+// --- notifications ---
+
+/** Badge count, polled. The full list is only fetched when the panel opens. */
+export const useUnreadCount = () =>
+  useQuery({ queryKey: queryKeys.unread, queryFn: notificationApi.unreadCount, refetchInterval: 30_000 });
+
+export const useNotifications = (enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.notifications, queryFn: notificationApi.list, enabled });
+
+export function useMarkNotificationRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: notificationApi.markRead,
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: notificationApi.markAllRead,
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+// --- admin ---
+
+export const useAdminStats = () => useQuery({ queryKey: [...queryKeys.admin, "stats"], queryFn: adminApi.stats });
+
+export const useAdminUsers = (query: UserQuery) =>
+  useQuery({
+    queryKey: [...queryKeys.admin, "users", query],
+    queryFn: () => adminApi.users(query),
+    placeholderData: keepPreviousData,
+  });
+
+export const useAdminJobs = (status: JobStatus | undefined, page: number, size: number) =>
+  useQuery({
+    queryKey: [...queryKeys.admin, "jobs", status, page, size],
+    queryFn: () => adminApi.jobs(status, page, size),
+    placeholderData: keepPreviousData,
+  });
+
+type AdminAction = "approve" | "revokeApproval" | "deactivate" | "activate";
+
+export function useAdminUserAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: number; action: AdminAction }) => adminApi[action](id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.admin }),
   });
 }

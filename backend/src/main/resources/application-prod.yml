@@ -6,3 +6,5 @@ spring:
 app:
   seed:
     enabled: ${APP_SEED:false}
+  auth:
+    cookie-secure: ${APP_COOKIE_SECURE:true}

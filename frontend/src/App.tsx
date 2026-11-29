@@ -11,6 +11,9 @@ import HomePage from "./pages/public/HomePage";
 import LoginPage from "./pages/public/LoginPage";
 import NotFoundPage from "./pages/public/NotFoundPage";
 import RegisterPage from "./pages/public/RegisterPage";
+import ForgotPasswordPage from "./pages/public/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/public/ResetPasswordPage";
+import VerifyEmailPage from "./pages/public/VerifyEmailPage";
 import { ThemeProvider } from "./theme/ThemeProvider";
 
 // Authenticated pages are split into their own chunks.
@@ -22,6 +25,11 @@ const JobDetailPage = lazy(() => import("./pages/jobs/JobDetailPage"));
 const CheckPage = lazy(() => import("./pages/jobs/CheckPage"));
 const ReportPage = lazy(() => import("./pages/jobs/ReportPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const InspectorProfilePage = lazy(() => import("./pages/InspectorProfilePage"));
+const PublicReportPage = lazy(() => import("./pages/public/PublicReportPage"));
+const AdminOverviewPage = lazy(() => import("./pages/admin/AdminOverviewPage"));
+const AdminUsersPage = lazy(() => import("./pages/admin/AdminUsersPage"));
+const AdminJobsPage = lazy(() => import("./pages/admin/AdminJobsPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -50,6 +58,10 @@ export default function App() {
                 </Route>
                 <Route path="login" element={<LoginPage />} />
                 <Route path="register" element={<RegisterPage />} />
+                <Route path="verify-email" element={<VerifyEmailPage />} />
+                <Route path="forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="reset-password" element={<ResetPasswordPage />} />
+                <Route path="r/:token" element={<PublicReportPage />} />
 
                 <Route path="app" element={<RequireAuth />}>
                   <Route element={<AppLayout />}>
@@ -64,7 +76,13 @@ export default function App() {
                     <Route path="jobs/:jobId" element={<JobDetailPage />} />
                     <Route path="jobs/:jobId/checks/:checkType" element={<CheckPage />} />
                     <Route path="jobs/:jobId/report" element={<ReportPage />} />
+                    <Route path="inspectors/:inspectorId" element={<InspectorProfilePage />} />
                     <Route path="profile" element={<ProfilePage />} />
+                    <Route path="admin" element={<RequireAuth roles={["ADMIN"]} />}>
+                      <Route index element={<AdminOverviewPage />} />
+                      <Route path="users" element={<AdminUsersPage />} />
+                      <Route path="jobs" element={<AdminJobsPage />} />
+                    </Route>
                     <Route path="*" element={<NotFoundPage />} />
                   </Route>
                 </Route>

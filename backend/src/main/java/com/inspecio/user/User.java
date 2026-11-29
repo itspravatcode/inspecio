@@ -55,6 +55,22 @@ public class User {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified;
+
+    /** Inspectors must be approved by an admin before they can take jobs. */
+    @Column(name = "inspector_verified", nullable = false)
+    private boolean inspectorVerified;
+
+    @Column(nullable = false)
+    private boolean active = true;
+
+    @Column(name = "rating_total", nullable = false)
+    private int ratingTotal;
+
+    @Column(name = "rating_count", nullable = false)
+    private int ratingCount;
+
     public User(String fullName, String email, String passwordHash, String phone, String address, Role role) {
         this.fullName = fullName;
         this.email = email;
@@ -77,5 +93,19 @@ public class User {
 
     public boolean isInspector() {
         return role == Role.INSPECTOR;
+    }
+
+    public boolean isAdmin() {
+        return role == Role.ADMIN;
+    }
+
+    /** Average review score rounded to one decimal, or null when there are no reviews. */
+    public Double averageRating() {
+        return ratingCount == 0 ? null : Math.round(ratingTotal * 10.0 / ratingCount) / 10.0;
+    }
+
+    public void addRating(int rating) {
+        ratingTotal += rating;
+        ratingCount++;
     }
 }

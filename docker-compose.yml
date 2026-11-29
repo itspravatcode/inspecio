@@ -29,6 +29,16 @@ services:
       APP_JWT_SECRET: ${APP_JWT_SECRET:-local-compose-secret-change-me-0123456789abcdef}
       # Demo accounts and jobs; set APP_SEED=false for a clean database.
       APP_SEED: ${APP_SEED:-true}
+      # Base URL used in email links (verification, password reset, notifications).
+      APP_FRONTEND_URL: ${APP_FRONTEND_URL:-http://localhost:3000}
+      # This stack serves plain HTTP. Set to true when it runs behind HTTPS.
+      APP_COOKIE_SECURE: ${APP_COOKIE_SECURE:-false}
+      # Real email delivery: set SPRING_MAIL_HOST (and _PORT/_USERNAME/_PASSWORD).
+      # Without it, emails are written to the backend log.
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
     volumes:
       - uploads:/data/uploads
     healthcheck:
