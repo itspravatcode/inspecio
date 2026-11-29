@@ -1,0 +1,60 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  background: #f4f7f6;
+}
+
+html[data-theme="dark"] body {
+  background: #0b1110;
+}
+
+img {
+  max-width: 100%;
+}
+
+.page {
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.hero-gradient {
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(15, 118, 110, 0.18), transparent 60%),
+    radial-gradient(900px 400px at 90% 0%, rgba(45, 212, 191, 0.14), transparent 60%);
+}
+
+.clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .ant-layout-sider,
+  .ant-layout-header {
+    display: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .public-nav {
+    display: none !important;
+  }
+}

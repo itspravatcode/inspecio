@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/inspecio}
+    username: ${DB_USER:inspecio}
+    password: ${DB_PASSWORD:inspecio}
+app:
+  seed:
+    enabled: ${APP_SEED:false}
