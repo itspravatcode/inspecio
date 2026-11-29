@@ -1,30 +1,24 @@
-import { Alert, Flex, Result, theme } from "antd";
+import { Alert, Result } from "antd";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { inspectionApi } from "../../api/endpoints";
 import { ErrorState, FullPageSpinner } from "../../components/Feedback";
-import { Logo } from "../../components/Logo";
 import { ReportView } from "../../components/ReportView";
-import { ThemeToggle } from "../../components/ThemeToggle";
+import { PublicFooter, PublicHeader } from "../../layouts/PublicLayout";
+import "./public.css";
 import axios from "axios";
 
 /** Read-only report opened from a share link; no account needed. */
 export default function PublicReportPage() {
   const token = useParams().token ?? "";
-  const { token: t } = theme.useToken();
   const report = useQuery({ queryKey: ["public-report", token], queryFn: () => inspectionApi.publicReport(token), retry: false });
 
   const notFound = axios.isAxiosError(report.error) && report.error.response?.status === 404;
 
   return (
-    <div style={{ minHeight: "100vh" }}>
-      <div className="no-print" style={{ borderBottom: `1px solid ${t.colorBorderSecondary}`, background: t.colorBgContainer }}>
-        <Flex className="page" justify="space-between" align="center" style={{ height: 64, padding: "0 24px" }}>
-          <Logo />
-          <ThemeToggle />
-        </Flex>
-      </div>
-      <div className="page" style={{ padding: 24 }}>
+    <div className="pub">
+      <PublicHeader nav={false} />
+      <main className="pub-container" style={{ paddingTop: 32, paddingBottom: 64 }}>
         {report.isLoading ? (
           <FullPageSpinner />
         ) : notFound ? (
@@ -44,7 +38,8 @@ export default function PublicReportPage() {
             <ReportView report={report.data} />
           </>
         )}
-      </div>
+      </main>
+      <PublicFooter />
     </div>
   );
 }

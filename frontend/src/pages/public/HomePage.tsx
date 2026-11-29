@@ -1,243 +1,293 @@
-import {
-  CameraOutlined,
-  CheckCircleFilled,
-  FileProtectOutlined,
-  SafetyCertificateOutlined,
-  SwapOutlined,
-} from "@ant-design/icons";
-import { Button, Card, Col, Collapse, Flex, List, Row, Skeleton, Space, Steps, Tag, Typography, theme } from "antd";
+import { Button, Skeleton } from "antd";
 import { Link } from "react-router";
 import { usePricing } from "../../api/hooks";
-import type { Condition, Outcome } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
-import { ConditionTag, OutcomeTag } from "../../components/Tags";
 import { formatMoney } from "../../lib/format";
+import "./public.css";
 
-const { Title, Paragraph, Text } = Typography;
+type Cond = "good" | "fair" | "poor";
+type Outcome = "same" | "worse" | "better" | "new";
 
-const previewRows: { item: string; before: Condition; after: Condition; outcome: Outcome; label: string }[] = [
-  { item: "Living room walls", before: "GOOD", after: "FAIR", outcome: "DETERIORATED", label: "Worn" },
-  { item: "Kitchen tap", before: "FAIR", after: "FAIR", outcome: "UNCHANGED", label: "Unchanged" },
-  { item: "Bedroom window", before: "POOR", after: "GOOD", outcome: "IMPROVED", label: "Repaired" },
+/** An excerpt in the exact shape of a real comparison report. */
+const sample: { item: string; before?: [Cond, string]; after: [Cond, string]; verdict: string; outcome: Outcome }[] = [
+  { item: "Living room walls", before: ["good", "Freshly painted"], after: ["fair", "Scuff marks near the sofa"], verdict: "Worn", outcome: "worse" },
+  { item: "Kitchen tap", before: ["fair", "Slow drip when closed"], after: ["fair", "Still drips slightly"], verdict: "Unchanged", outcome: "same" },
+  { item: "Bedroom window", before: ["poor", "Latch broken"], after: ["good", "Latch replaced"], verdict: "Repaired", outcome: "better" },
+  { item: "Bathroom mirror", after: ["poor", "Crack in the lower corner"], verdict: "New finding", outcome: "new" },
 ];
 
-const features = [
-  { icon: <CameraOutlined />, title: "Photo evidence", text: "Every item is recorded with its condition, notes and a photo." },
-  { icon: <SwapOutlined />, title: "Like-for-like comparison", text: "Each move-out reading is linked to its move-in item, so nothing is mismatched." },
-  { icon: <FileProtectOutlined />, title: "Shareable PDF report", text: "A clear verdict per item that landlords and tenants can both rely on." },
-  { icon: <SafetyCertificateOutlined />, title: "Independent inspectors", text: "Verified inspectors with no stake in the deposit." },
-];
+const label: Record<Cond, string> = { good: "Good", fair: "Fair", poor: "Poor" };
+
+const steps = {
+  clients: [
+    ["Book a visit", "Choose a package, add the address and a preferred date, and pay once for both visits."],
+    ["Agree a time", "An approved inspector accepts the job and confirms the move-in visit, or suggests another time."],
+    ["Get the move-in record", "Every item is logged with its condition and a photo. You can read it as soon as it's submitted."],
+    ["Get the comparison", "At move-out the same items are checked again. The report shows what changed, item by item."],
+  ],
+  inspectors: [
+    ["Get approved", "Create an account and we review it before you can take jobs."],
+    ["Pick up jobs", "The job board shows open requests with the address, package and fee."],
+    ["Record on site", "Add items from your phone with a condition, notes and a photo."],
+    ["Re-check and submit", "At move-out, record a reading for each item. The report is generated for you."],
+  ],
+};
 
 const faq = [
-  {
-    key: "1",
-    label: "How does the inspection process work?",
-    children:
-      "You post a job and pay for a package. An inspector accepts it and records the property's condition at move-in, item by item, with photos. At the end of the tenancy the same inspector re-checks every item. You then get a comparison report that shows what changed.",
-  },
-  {
-    key: "2",
-    label: "What makes the Premium package different?",
-    children:
-      "Premium lets you list the exact places you want inspected, such as a balcony, garden or a specific bathroom. The price is the base fee plus a small charge per place.",
-  },
-  {
-    key: "3",
-    label: "How is damage assessed?",
-    children:
-      "Each item is rated Good, Fair or Poor at both visits. The report compares the two ratings and labels the item: Maintained, Worn, Damaged, Repaired and so on. It also flags anything new that wasn't there at move-in.",
-  },
-  {
-    key: "4",
-    label: "When can I see the results?",
-    children:
-      "The move-in report is available as soon as the inspector submits the first check. The full comparison report, with PDF download, is available once the move-out check is submitted.",
-  },
+  [
+    "Who is the report for?",
+    "Both sides of a tenancy. Landlords and tenants each get the same record, so a deposit discussion starts from facts rather than memory.",
+  ],
+  [
+    "How are items compared?",
+    "Every move-out reading is linked to the move-in item it re-checks. Conditions are rated good, fair or poor, and the change between them gives the verdict: maintained, worn, damaged, repaired and so on. Anything that wasn't there at move-in is listed as a new finding.",
+  ],
+  [
+    "What does Premium add?",
+    "You choose the exact places to inspect, such as a balcony, a garden or a specific bathroom. Each place adds a small charge to the base price.",
+  ],
+  [
+    "Can I share the report?",
+    "Yes. You can create a read-only link for anyone without an account, and switch it off at any time. It never shows contact or payment details.",
+  ],
+  [
+    "Who are the inspectors?",
+    "Independent professionals we approve before they can take jobs. Clients rate them after every job, and ratings are shown on their profile.",
+  ],
 ];
 
 export default function HomePage() {
-  const { token } = theme.useToken();
   const { user } = useAuth();
   const pricing = usePricing();
-  const ctaTo = user ? "/app" : "/register";
+  const bookTo = user ? (user.role === "CLIENT" ? "/app/jobs/new" : "/app") : "/register";
 
   return (
     <>
-      <section className="hero-gradient" style={{ padding: "72px 24px 88px" }}>
-        <div className="page">
-        <Row gutter={[48, 48]} align="middle">
-          <Col xs={24} lg={13}>
-            <Tag color="processing" bordered={false} style={{ marginBottom: 16 }}>
-              Move-in & move-out inspections
-            </Tag>
-            <Title style={{ fontSize: "clamp(34px, 5vw, 52px)", lineHeight: 1.1, margin: 0, letterSpacing: -1 }}>
-              Settle deposit disputes with evidence, not arguments.
-            </Title>
-            <Paragraph type="secondary" style={{ fontSize: 18, marginTop: 20, maxWidth: 560 }}>
-              Inspecio connects landlords and tenants with independent inspectors. They document the property before
-              and after the tenancy and produce an item-by-item comparison report.
-            </Paragraph>
-            <Space size="middle" wrap style={{ marginTop: 12 }}>
-              <Link to={ctaTo}>
-                <Button type="primary" size="large">
-                  {user ? "Go to dashboard" : "Book an inspection"}
-                </Button>
-              </Link>
-              <Link to={user ? "/app" : "/register?role=INSPECTOR"}>
-                <Button size="large">Become an inspector</Button>
-              </Link>
-            </Space>
-            <Flex gap={24} wrap style={{ marginTop: 32 }}>
-              {["No subscription", "Pay per inspection", "PDF reports"].map((t) => (
-                <Text key={t} type="secondary">
-                  <CheckCircleFilled style={{ color: token.colorPrimary, marginRight: 6 }} />
-                  {t}
-                </Text>
-              ))}
-            </Flex>
-          </Col>
-          <Col xs={24} lg={11}>
-            <Card
-              title="Comparison report"
-              extra={<Tag color="green">Completed</Tag>}
-              style={{ boxShadow: token.boxShadowSecondary }}
-            >
-              <List
-                dataSource={previewRows}
-                renderItem={(row) => (
-                  <List.Item>
-                    <Flex justify="space-between" align="center" style={{ width: "100%" }} gap={8} wrap>
-                      <Text strong>{row.item}</Text>
-                      <Space size={6}>
-                        <ConditionTag condition={row.before} />
-                        <Text type="secondary">→</Text>
-                        <ConditionTag condition={row.after} />
-                        <OutcomeTag outcome={row.outcome} label={row.label} />
-                      </Space>
-                    </Flex>
-                  </List.Item>
-                )}
-              />
-            </Card>
-          </Col>
-        </Row>
+      <section className="pub-container lp-hero">
+        <p className="lp-eyebrow">Move-in and move-out inspections</p>
+        <h1 className="lp-display">A clear record of the property, before and after.</h1>
+        <p className="lp-lede">
+          An independent inspector documents each item at move-in and checks the same items at move-out. You get one
+          report that shows what changed, with photos for every entry.
+        </p>
+        <div className="lp-actions">
+          <Link to={bookTo}>
+            <Button type="primary" size="large">
+              Book an inspection
+            </Button>
+          </Link>
+          <Link to={user ? "/app" : "/register?role=INSPECTOR"} className="lp-arrow-link">
+            I'm an inspector →
+          </Link>
         </div>
+        <ul className="lp-facts">
+          <li>Two visits, one price</li>
+          <li>A photo for every item</li>
+          <li>Report as a PDF or a private link</li>
+        </ul>
       </section>
 
-      <section style={{ padding: "72px 24px" }}>
-        <div className="page">
-          <Row gutter={[24, 24]}>
-            {features.map((f) => (
-              <Col xs={24} sm={12} lg={6} key={f.title}>
-                <Card style={{ height: "100%" }}>
-                  <div style={{ fontSize: 26, color: token.colorPrimary }}>{f.icon}</div>
-                  <Title level={5} style={{ marginTop: 12 }}>{f.title}</Title>
-                  <Text type="secondary">{f.text}</Text>
-                </Card>
-              </Col>
-            ))}
-          </Row>
-        </div>
-      </section>
-
-      <section id="how-it-works" style={{ padding: "72px 24px", background: token.colorBgContainer }}>
-        <div className="page">
-          <Title level={2} style={{ textAlign: "center" }}>How it works</Title>
-          <Paragraph type="secondary" style={{ textAlign: "center", marginBottom: 48 }}>
-            One workflow, two sides.
-          </Paragraph>
-          <Row gutter={[48, 48]}>
-            <Col xs={24} md={12}>
-              <Title level={4}>For landlords & tenants</Title>
-              <Steps
-                direction="vertical"
-                current={-1}
-                items={[
-                  { title: "Post a request", description: "Pick a package, add the address and photos, and pay securely." },
-                  { title: "An inspector accepts", description: "You get their contact details as soon as they accept." },
-                  { title: "Move-in check", description: "Every item is documented with a condition and a photo." },
-                  { title: "Move-out check & report", description: "Each item is re-checked and you get the comparison report." },
-                ]}
-              />
-            </Col>
-            <Col xs={24} md={12}>
-              <Title level={4}>For inspectors</Title>
-              <Steps
-                direction="vertical"
-                current={-1}
-                items={[
-                  { title: "Browse the job board", description: "See open requests with location, package and fee." },
-                  { title: "Accept a job", description: "Claim it before anyone else does. It's yours from then on." },
-                  { title: "Record the move-in check", description: "Add items from your phone, with photos, on site." },
-                  { title: "Record the move-out check", description: "Re-check each item. The report is generated automatically." },
-                ]}
-              />
-            </Col>
-          </Row>
-        </div>
-      </section>
-
-      <section id="pricing" style={{ padding: "72px 24px" }}>
-        <div className="page">
-          <Title level={2} style={{ textAlign: "center" }}>Simple, per-inspection pricing</Title>
-          <Paragraph type="secondary" style={{ textAlign: "center", marginBottom: 48 }}>
-            One price covers both visits and the final report.
-          </Paragraph>
-          <Row gutter={[24, 24]} justify="center">
-            {pricing.isLoading &&
-              [0, 1, 2].map((i) => (
-                <Col xs={24} md={8} key={i}>
-                  <Card><Skeleton active /></Card>
-                </Col>
-              ))}
-            {pricing.data?.map((p) => {
-              const featured = p.code === "STANDARD";
-              return (
-                <Col xs={24} md={8} key={p.code}>
-                  <Card
-                    style={{
-                      height: "100%",
-                      borderColor: featured ? token.colorPrimary : undefined,
-                      borderWidth: featured ? 2 : 1,
-                    }}
-                  >
-                    <Flex justify="space-between" align="center">
-                      <Title level={4} style={{ margin: 0 }}>{p.name}</Title>
-                      {featured && <Tag color="processing">Most popular</Tag>}
-                    </Flex>
-                    <div style={{ margin: "16px 0" }}>
-                      <span style={{ fontSize: 36, fontWeight: 700 }}>{formatMoney(p.basePrice)}</span>
-                      {p.customPlaces && <Text type="secondary"> + {formatMoney(p.pricePerPlace)} / place</Text>}
-                    </div>
-                    <Paragraph type="secondary">{p.description}</Paragraph>
-                    <List
-                      size="small"
-                      split={false}
-                      dataSource={p.features}
-                      renderItem={(f) => (
-                        <List.Item style={{ paddingInline: 0 }}>
-                          <CheckCircleFilled style={{ color: token.colorPrimary, marginRight: 8 }} />
-                          {f}
-                        </List.Item>
+      <section className="pub-container" aria-label="Sample comparison report">
+        <div className="lp-sample">
+          <div className="lp-sample-head">
+            <span>
+              <strong>Comparison report</strong> · Flat 12A, Whitefield
+            </span>
+            <span>Sample · 4 of 18 items</span>
+          </div>
+          <div className="lp-table-wrap">
+            <table className="lp-table">
+              <thead>
+                <tr>
+                  <th scope="col">Item</th>
+                  <th scope="col">Move-in</th>
+                  <th scope="col">Move-out</th>
+                  <th scope="col">Verdict</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sample.map((row) => (
+                  <tr key={row.item}>
+                    <td>
+                      {row.item}
+                      <span className="lp-verdict lp-verdict-inline" data-o={row.outcome}>{row.verdict}</span>
+                    </td>
+                    <td data-label="Move-in">
+                      {row.before ? (
+                        <>
+                          <span className="lp-cond" data-c={row.before[0]}>{label[row.before[0]]}</span>
+                          <span className="lp-note">{row.before[1]}</span>
+                        </>
+                      ) : (
+                        <span className="lp-note">Not present</span>
                       )}
-                    />
-                    <Link to={user ? "/app/jobs/new" : "/register"}>
-                      <Button block type={featured ? "primary" : "default"} style={{ marginTop: 16 }}>
-                        Choose {p.name}
-                      </Button>
-                    </Link>
-                  </Card>
-                </Col>
-              );
-            })}
-          </Row>
+                    </td>
+                    <td data-label="Move-out">
+                      <span className="lp-cond" data-c={row.after[0]}>{label[row.after[0]]}</span>
+                      <span className="lp-note">{row.after[1]}</span>
+                    </td>
+                    <td>
+                      <span className="lp-verdict" data-o={row.outcome}>{row.verdict}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      <section id="faq" style={{ padding: "72px 24px", background: token.colorBgContainer }}>
-        <div className="page" style={{ maxWidth: 800 }}>
-          <Title level={2} style={{ textAlign: "center", marginBottom: 32 }}>Frequently asked questions</Title>
-          <Collapse items={faq} size="large" defaultActiveKey={["1"]} />
+      <section id="how-it-works" className="pub-container lp-section">
+        <div className="lp-section-head">
+          <p className="lp-eyebrow">How it works</p>
+          <h2 className="lp-h2">Two visits, recorded the same way.</h2>
+        </div>
+        <div className="lp-two-col">
+          {(
+            [
+              ["For landlords and tenants", steps.clients],
+              ["For inspectors", steps.inspectors],
+            ] as const
+          ).map(([title, list]) => (
+            <div key={title}>
+              <h3 className="lp-col-title">{title}</h3>
+              <ol className="lp-steps">
+                {list.map(([t, d], i) => (
+                  <li key={t}>
+                    <span className="lp-step-n">{String(i + 1).padStart(2, "0")}</span>
+                    <div>
+                      <div className="lp-step-title">{t}</div>
+                      <div className="lp-step-text">{d}</div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="pub-container lp-section">
+        <div className="lp-section-head">
+          <p className="lp-eyebrow">Why it holds up</p>
+          <h2 className="lp-h2">Built for the conversation about the deposit.</h2>
+        </div>
+        <div className="lp-rows">
+          <div className="lp-row">
+            <div>
+              <h3 className="lp-h3">Every item, on the record</h3>
+              <p className="lp-body">
+                Inspectors log each item separately with a rating, a description, remarks and a photo. Nothing is
+                summarised away, and the move-in record is locked once it's submitted.
+              </p>
+            </div>
+            <ul className="lp-detail-list lp-row-detail" aria-label="What each entry contains">
+              <li><span>Condition</span><span>Good · Fair · Poor</span></li>
+              <li><span>Description</span><span>What the inspector saw</span></li>
+              <li><span>Remark</span><span>Follow-ups, if any</span></li>
+              <li><span>Photo</span><span>Attached to the entry</span></li>
+            </ul>
+          </div>
+          <div className="lp-row">
+            <div>
+              <h3 className="lp-h3">Compared like for like</h3>
+              <p className="lp-body">
+                Each move-out reading is tied to the move-in item it re-checks, so the report never compares the wrong
+                things. The move-out check can't be submitted until every item has been looked at again.
+              </p>
+            </div>
+            <ul className="lp-detail-list lp-row-detail" aria-label="Verdicts">
+              <li><span>Good → Good</span><span>Maintained</span></li>
+              <li><span>Good → Fair</span><span>Worn</span></li>
+              <li><span>Fair → Poor</span><span>Deteriorated</span></li>
+              <li><span>Poor → Good</span><span>Repaired</span></li>
+              <li><span>Not there before</span><span>New finding</span></li>
+            </ul>
+          </div>
+          <div className="lp-row">
+            <div>
+              <h3 className="lp-h3">Independent inspectors</h3>
+              <p className="lp-body">
+                Inspectors are approved before they can take jobs and have no stake in the deposit. Contact details are
+                shared only once a job is accepted, and clients rate the inspector afterwards.
+              </p>
+            </div>
+            <ul className="lp-detail-list lp-row-detail" aria-label="Safeguards">
+              <li><span>Before the first job</span><span>Approval by our team</span></li>
+              <li><span>After each job</span><span>Rating and review</span></li>
+              <li><span>Your details</span><span>Shared on acceptance</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="pricing" className="pub-container lp-section">
+        <div className="lp-section-head">
+          <p className="lp-eyebrow">Pricing</p>
+          <h2 className="lp-h2">One price covers both visits and the report.</h2>
+        </div>
+        <div className="lp-pricing">
+          {pricing.isLoading &&
+            [0, 1, 2].map((i) => (
+              <div className="lp-plan" key={i}>
+                <Skeleton active paragraph={{ rows: 1 }} />
+              </div>
+            ))}
+          {pricing.data?.map((p) => (
+            <div className="lp-plan" key={p.code}>
+              <div>
+                <div className="lp-plan-name">
+                  {p.name}
+                  {p.code === "STANDARD" && <span className="lp-plan-tag">Recommended</span>}
+                </div>
+                <div className="lp-plan-desc">{p.description}</div>
+              </div>
+              <ul className="lp-plan-features">
+                {p.features.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+              <div className="lp-plan-price">
+                {formatMoney(p.basePrice)}
+                <small>{p.customPlaces ? `+ ${formatMoney(p.pricePerPlace)} per place` : "both visits"}</small>
+              </div>
+              <Link to={user ? "/app/jobs/new" : "/register"}>
+                <Button type={p.code === "STANDARD" ? "primary" : "default"}>Choose {p.name}</Button>
+              </Link>
+            </div>
+          ))}
+        </div>
+        <p className="lp-pricing-note">Cancel any time before an inspector accepts the job for a full refund.</p>
+      </section>
+
+      <section id="faq" className="pub-container lp-section">
+        <div className="lp-faq">
+          <div>
+            <p className="lp-eyebrow">Questions</p>
+            <h2 className="lp-h2">Before you book.</h2>
+          </div>
+          <div>
+            {faq.map(([q, a], i) => (
+              <details key={q} open={i === 0}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="pub-container">
+        <div className="lp-close">
+          <div>
+            <h2 className="lp-h2">Moving in soon?</h2>
+            <p className="lp-body">Book the move-in inspection now and agree the time with your inspector.</p>
+          </div>
+          <Link to={bookTo}>
+            <Button type="primary" size="large">
+              Book an inspection
+            </Button>
+          </Link>
         </div>
       </section>
     </>

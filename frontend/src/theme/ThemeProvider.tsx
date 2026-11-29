@@ -1,16 +1,24 @@
 import { App as AntApp, ConfigProvider, theme } from "antd";
-import { useEffect, type ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import { useThemeStore } from "./themeStore";
+import { cssVariables, fonts, palettes, radius } from "./tokens";
 
-export const BRAND = "#0f766e";
+/** Brand colour for static marks (logo, avatars). */
+export const BRAND = palettes.light.accent;
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const mode = useThemeStore((s) => s.mode);
   const dark = mode === "dark";
+  const p = palettes[mode];
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = mode;
-    document.documentElement.style.colorScheme = mode;
+  // Layout effect: variables are in place before the first paint, so there is no flash.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = mode;
+    root.style.colorScheme = mode;
+    for (const [name, value] of Object.entries(cssVariables(mode))) {
+      root.style.setProperty(name, value);
+    }
   }, [mode]);
 
   return (
@@ -18,30 +26,41 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       theme={{
         algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
         token: {
-          colorPrimary: BRAND,
-          borderRadius: 10,
-          fontFamily:
-            "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
-          colorBgLayout: dark ? "#0b1110" : "#f4f7f6",
-          // Explicit tints: the derived ones come out grey for this teal.
-          colorPrimaryBg: dark ? "#10302b" : "#e6f4f1",
-          colorPrimaryBgHover: dark ? "#16413a" : "#cdeae4",
-          controlItemBgActive: dark ? "#10302b" : "#e6f4f1",
-          controlItemBgActiveHover: dark ? "#16413a" : "#cdeae4",
+          fontFamily: fonts.body,
+          colorPrimary: p.accent,
+          colorLink: p.accentText,
+          // Info (progress bars, info alerts) uses the accent, with explicit tints; no default blue.
+          colorInfo: p.accent,
+          colorInfoBg: p.accentSoft,
+          colorInfoBorder: p.border,
+          colorSuccess: p.success,
+          colorWarning: p.warning,
+          colorError: p.danger,
+          colorText: p.text,
+          colorTextSecondary: p.textMuted,
+          colorTextTertiary: p.textSubtle,
+          colorBgLayout: p.bg,
+          colorBgContainer: p.surface,
+          colorBorder: p.borderStrong,
+          colorBorderSecondary: p.border,
+          colorFillAlter: p.sunken,
+          colorPrimaryBg: p.accentSoft,
+          colorPrimaryBgHover: p.accentSoft,
+          controlItemBgActive: p.accentSoft,
+          controlItemBgActiveHover: p.accentSoft,
+          borderRadius: radius.md,
+          borderRadiusSM: radius.sm,
+          borderRadiusLG: radius.lg,
+          boxShadow: p.shadowMd,
+          boxShadowSecondary: p.shadowMd,
+          boxShadowTertiary: p.shadowSm,
         },
         components: {
-          Layout: {
-            headerBg: dark ? "#111917" : "#ffffff",
-            siderBg: dark ? "#111917" : "#ffffff",
-            headerPadding: "0 24px",
-          },
-          Menu: {
-            itemBg: "transparent",
-            subMenuItemBg: "transparent",
-            // The brand teal is too dark to read on the dark selected background.
-            itemSelectedColor: dark ? "#5eead4" : BRAND,
-          },
+          Layout: { headerBg: p.surface, siderBg: p.surface, headerPadding: "0 24px", bodyBg: p.bg },
+          Menu: { itemBg: "transparent", subMenuItemBg: "transparent", itemSelectedColor: p.accentText },
           Card: { headerFontSize: 16 },
+          Button: { primaryShadow: "none", defaultShadow: "none", dangerShadow: "none" },
+          Table: { headerBg: p.sunken },
         },
       }}
     >

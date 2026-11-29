@@ -75,9 +75,7 @@ export default function MyJobsPage() {
           title="Nothing here"
           description={query ? "No jobs match your search." : "No jobs in this category yet."}
           action={
-            isClient ? (
-              <Link to="/app/jobs/new"><Button type="primary">Book an inspection</Button></Link>
-            ) : (
+            !isClient && (
               <Link to="/app/jobs/available"><Button type="primary">Open job board</Button></Link>
             )
           }

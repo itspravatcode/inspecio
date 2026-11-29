@@ -126,7 +126,7 @@ Design points:
 | `pages/`      | Home, auth, dashboard, booking wizard, job board, job detail, move-in/move-out checks, report, profile |
 | `components/` | Shared UI: job card, status/condition tags, item form, progress, feedback states |
 | `report/`     | PDF document (`@react-pdf/renderer`), loaded on demand |
-| `theme/`      | Ant Design theme tokens, persisted light/dark mode |
+| `theme/`      | Design tokens (`tokens.ts`: colour, type, spacing, radius, shadow for light and dark). Published as CSS variables and mapped onto the Ant Design theme. Fraunces (headings) and Inter (body) are self-hosted. Persisted light/dark mode |
 
 Routes under `/app` require login, and `/app/jobs/new` and `/app/jobs/available` are additionally restricted by role.
 

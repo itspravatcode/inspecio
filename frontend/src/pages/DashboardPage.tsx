@@ -179,13 +179,6 @@ export default function DashboardPage() {
               <EmptyState
                 title={isClient ? "No inspections yet" : "No assignments yet"}
                 description={isClient ? "Book your first inspection in a couple of minutes." : "Accept a job from the board to get started."}
-                action={
-                  (isClient || user!.inspectorVerified) && (
-                    <Link to={isClient ? "/app/jobs/new" : "/app/jobs/available"}>
-                      <Button type="primary">{isClient ? "Book an inspection" : "Open job board"}</Button>
-                    </Link>
-                  )
-                }
               />
             ) : (
               <List

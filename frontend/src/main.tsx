@@ -1,4 +1,6 @@
 import "@ant-design/v5-patch-for-react-19";
+import "@fontsource-variable/fraunces/opsz.css";
+import "@fontsource-variable/inter/index.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";

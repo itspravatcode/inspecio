@@ -12,7 +12,7 @@ import {
 } from "@ant-design/icons";
 import { Button, Dropdown, Flex, Grid, Layout, Menu, Typography, theme, type MenuProps } from "antd";
 import { useState } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthContext";
 import { AccountBanners } from "../components/AccountBanners";
 import { Logo } from "../components/Logo";
@@ -32,7 +32,6 @@ export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   if (!user) return null;
-  const isClient = user.role === "CLIENT";
   const mobile = !screens.lg;
 
   const roleItems: Record<typeof user.role, NonNullable<MenuProps["items"]>> = {
@@ -137,13 +136,6 @@ export function AppLayout() {
               </Typography.Text>
             </Flex>
             <Flex align="center" gap={8}>
-              {isClient && !mobile && (
-                <Link to="/app/jobs/new">
-                  <Button type="primary" icon={<PlusCircleOutlined />}>
-                    New inspection
-                  </Button>
-                </Link>
-              )}
               <NotificationBell />
               <ThemeToggle />
               <Dropdown menu={{ items: userMenu }} trigger={["click"]} placement="bottomRight">
